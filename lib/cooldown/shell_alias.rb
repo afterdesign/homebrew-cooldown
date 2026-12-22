@@ -29,7 +29,9 @@ module Homebrew
 
         # A line added by hand can contain `$(brew --repository)`, so compare only the tap and below.
         path = @script.to_s.split("/").last(4).join("/")
-        lines.all? { |line| line.include?("/#{path}") } ? :current : :stale
+        return :current if lines.all? { |line| line.include?("/#{path}") }
+
+        :stale
       end
 
       # Both write in place rather than replacing the file, as a profile is often a symlink.

@@ -118,7 +118,8 @@ module Homebrew
         adding = action == "alias"
         state = shell_alias.state
         if state == (adding ? :current : :none)
-          puts "Nothing to do: the alias is #{adding ? "already" : "not"} in #{profile}."
+          status = adding ? "already" : "not"
+          puts "Nothing to do: the alias is #{status} in #{profile}."
           return
         end
 
