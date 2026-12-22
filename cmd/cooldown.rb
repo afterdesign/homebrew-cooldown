@@ -185,6 +185,7 @@ module Homebrew
 
         require_relative "../lib/cooldown/homebrew/github_client"
         require_relative "../lib/cooldown/homebrew/planner"
+        require_relative "../lib/cooldown/homebrew/tap_git"
         require_relative "../lib/cooldown/release_history"
         require_relative "../lib/cooldown/stats"
         client = ::Homebrew::Cooldown::GitHubClient.new
@@ -192,9 +193,9 @@ module Homebrew
           client.authenticated?
 
         packages = ::Homebrew::Cooldown::Planner.new(command.args).packages
-        $stderr.puts "Reading the history of #{packages.length} packages from GitHub..." if packages.length > 5
+        $stderr.puts "Reading the history of #{packages.length} packages..." if packages.length > 5
         now = Time.now
-        starts = ::Homebrew::Cooldown::ReleaseHistory.new(client)
+        starts = ::Homebrew::Cooldown::ReleaseHistory.new(client, ::Homebrew::Cooldown::TapGit.new)
                                                      .load(packages, from: now - (days.to_i * 24 * 3600))
         result = ::Homebrew::Cooldown::Stats.new(starts, rules:, days: days.to_i, now:, all: command.names.any?,
                                                          style: style($stdout))

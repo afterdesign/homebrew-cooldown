@@ -217,7 +217,7 @@ must match the intended rules. Otherwise the file is left alone.
 
 **Statistics.** `stats` rebuilds past versions with the same fingerprint as the cooldown and works out
 when each would have been old enough. It uses commit dates, not merge times, as this needs far fewer
-data and only has to be roughly right. No decision depends on it.
+data and only has to be roughly right. Other taps are read from their local clones without GitHub. No decision depends on it.
 
 There is no automatic shortening of the cooldown after a long wait. It would lower the protection
 without the user's knowledge, and for the packages with the most releases.

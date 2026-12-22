@@ -66,20 +66,38 @@ end
 test "the release history has versions, not rebuilt bottles, back to before the period" do
   client = FakeHistory.new
   foo = package
-  starts = Homebrew::Cooldown::ReleaseHistory.new(client).load([foo], from: NOW - (30 * DAY))
+  starts = Homebrew::Cooldown::ReleaseHistory.new(client, nil).load([foo], from: NOW - (30 * DAY))
   assert_equal [NOW - (90 * DAY), NOW - (3 * DAY)], starts.fetch(foo)
   assert_equal 2, client.queries.length
-  Homebrew::Cooldown::ReleaseHistory.new(client).load([foo], from: NOW - (2 * DAY))
+  Homebrew::Cooldown::ReleaseHistory.new(client, nil).load([foo], from: NOW - (2 * DAY))
   assert_equal 3, client.queries.length
 end
 
-test "packages of other taps and API errors have no release history" do
+test "the release history of other taps comes from their clones" do
+  source = ->(version, bottle) { Object.new.extend(TestSupport).formula_source(version:, bottle:) }
+  files = { "d" => source.call("2.0", "bbb"), "c" => source.call("2.0", "aaa"), "b" => source.call("1.0", "aaa") }
+  clone = Object.new
+  clone.define_singleton_method(:dated_log) do |_|
+    { "d" => 1, "c" => 3, "b" => 90, "a" => 95 }.map { |sha, age| [sha, (NOW - (age * DAY)).iso8601] }
+  end
+  # Fails for "a", which is not needed.
+  clone.define_singleton_method(:show) { |sha, _| files.fetch(sha) }
+  git = Object.new
+  git.define_singleton_method(:clone) { |name| clone if name == "user/tap" }
+  foo = package("user/tap/foo")
+  foo.tap_name = "user/tap"
+  gone = package("gone/tap/foo")
+  gone.tap_name = "gone/tap"
+  starts = Homebrew::Cooldown::ReleaseHistory.new(nil, git).load([foo, gone], from: NOW - (30 * DAY))
+  assert_equal [NOW - (90 * DAY), NOW - (3 * DAY)], starts.fetch(foo)
+  assert_equal "tap is not cloned locally", starts.fetch(gone).message
+end
+
+test "an API error is not a release history" do
   client = Object.new
   client.define_singleton_method(:graphql) { |_| raise Homebrew::Cooldown::Unknown, "limit" }
-  other = package("other")
-  other.tap_name = "user/tap"
-  starts = Homebrew::Cooldown::ReleaseHistory.new(client).load([package, other], from: NOW)
-  assert_equal ["limit", "not in homebrew/core or homebrew/cask"], starts.values.map(&:message).sort
+  starts = Homebrew::Cooldown::ReleaseHistory.new(client, nil).load([package], from: NOW)
+  assert_equal ["limit"], starts.values.map(&:message)
 end
 
 test "statistics list frequent packages and suggest a shorter cooldown" do

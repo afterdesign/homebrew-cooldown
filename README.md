@@ -177,9 +177,9 @@ if the longest wait was over 7 days. The command suggests a shorter cooldown whe
 shorter cooldown also means less protection.
 
 Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
-another period than 90 days, and `--hours=N` to try out a cooldown. The command needs a GitHub token,
-only covers homebrew/core and homebrew/cask, and takes about a minute for 130 packages. It uses commit
-dates, so the numbers are approximate.
+another period than 90 days, and `--hours=N` to try out a cooldown. The command needs a GitHub token
+and takes about a minute for 130 packages. Packages from other taps are read from the local clone of the
+tap, as of the last `brew update`. The numbers are approximate, as they use commit dates.
 
 ## Rules
 
