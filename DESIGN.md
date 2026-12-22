@@ -203,7 +203,26 @@ passed on, as the `brew` command that is run reads them itself.
 **Casks.** Homebrew only knows all dependencies of a cask after downloading its file, so the tool for
 unpacking it is guessed from the file extension.
 
-## 6. Limitations
+## 6. Configuration and statistics
+
+**File.** `cooldown.yml` is in Homebrew's directory for user settings (`HOMEBREW_USER_CONFIG_HOME`), next
+to `trust.json`. YAML can have comments and Homebrew's Ruby can read it without further packages, but
+it has pitfalls: the last of two equal keys wins, and some plain words become other types. `ConfigFile`
+therefore reads the syntax tree instead of the converted values. It refuses equal keys, unknown keys and
+times without a unit. An error stops the command, because a rule that is ignored could let through a
+version that is too new.
+
+`config set` and `config unset` change single lines, so comments stay. The result is parsed again and
+must match the intended rules. Otherwise the file is left alone.
+
+**Statistics.** `stats` rebuilds past versions with the same fingerprint as the cooldown and works out
+when each would have been old enough. It uses commit dates, not merge times, as this needs far fewer
+data and only has to be roughly right. No decision depends on it.
+
+There is no automatic shortening of the cooldown after a long wait. It would lower the protection
+without the user's knowledge, and for the packages with the most releases.
+
+## 7. Limitations
 
 - The cooldown gives time to notice a malicious release but does not detect it.
 - Time counts from the publication in Homebrew, not from the release by the program's author.
@@ -212,13 +231,13 @@ unpacking it is guessed from the file extension.
 - `version :latest` and `--HEAD` have no version to date, so they always wait.
 - If Homebrew's internal API changes, the tool is meant to hold packages, not to let them through.
 
-## 7. Tests
+## 8. Tests
 
 - Homebrew's Ruby comes without `minitest`. [T] `test/support.rb` has a small replacement, so there are
   no further dependencies.
 - `brew style` is a developer command and turns on developer mode permanently (`brew.sh:606-616`). [S]
 
-## 8. Not verified
+## 9. Not verified
 
 - The whole CVE exception for an installed, outdated package. The assessment of CVEs alone was checked
   on real data with simulated older versions of `jq`, `curl`, `xz`, `git` and `wget`.

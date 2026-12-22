@@ -6,7 +6,8 @@ require "abstract_command"
 module Homebrew
   module Cmd
     class Cooldown < AbstractCommand
-      DEFAULT_HOURS = 48
+      ACTIONS = %w[outdated upgrade install reinstall stats config alias unalias].freeze
+      DEFAULT_DAYS = 90
 
       cmd_args do
         usage_banner <<~EOS
@@ -27,6 +28,18 @@ module Homebrew
           `brew cooldown reinstall` <formula>|<cask> [...]:
           Reinstall packages, unless they or their dependencies are too new.
 
+          `brew cooldown stats` [<formula>|<cask> ...]:
+          Show which installed packages get new versions so often that the cooldown rarely ends.
+
+          `brew cooldown config`:
+          Show all cooldown rules.
+
+          `brew cooldown config set` [`--formula`|`--cask`] <formula>|<cask>|`default` <time>:
+          Set the cooldown of a package, or of all others, to e.g. `12h` or `2d`.
+
+          `brew cooldown config unset` [`--formula`|`--cask`] <formula>|<cask>|`default`:
+          Remove this rule.
+
           `brew cooldown alias`:
           Make `brew install`, `brew reinstall` and `brew upgrade` in your shell use the cooldown, by adding
           a line to your shell profile. To skip the cooldown once, run e.g. `command brew install`.
@@ -39,8 +52,9 @@ module Homebrew
           `command brew install --help`.
         EOS
         flag   "--hours=",
-               description: "Minimum age of a version in hours. " \
-                            "Defaults to `$HOMEBREW_COOLDOWN_HOURS` or #{DEFAULT_HOURS}."
+               description: "Minimum age of a version in hours for all packages, in place of the configured rules."
+        flag   "--days=",
+               description: "With `stats`, look at this many past days. Defaults to #{DEFAULT_DAYS}."
         switch "-n", "--dry-run",
                description: "Show what would be done without installing anything."
         comma_array "--exclude",
@@ -49,7 +63,7 @@ module Homebrew
                     description: "Do not wait for these comma-separated packages. " \
                                  "Name dependencies too if they should not wait."
         switch "--json",
-               description: "Print decisions as JSON."
+               description: "Print the result as JSON."
 
         named_args min: 1
       end
@@ -65,22 +79,25 @@ module Homebrew
       sig { override.void }
       def run
         action = args.named.to_a.fetch(0)
+        raise UsageError, "Unknown subcommand: #{action}. Use one of: #{ACTIONS.join(", ")}." unless
+          ACTIONS.include?(action)
+        raise UsageError, "`--days` only works with `brew cooldown stats`." if args.days && action != "stats"
         return change_alias(action) if %w[alias unalias].include?(action)
 
         require_relative "../lib/cooldown/app"
-        unless ::Homebrew::Cooldown::App::ACTIONS.include?(action)
-          raise UsageError,
-                "Unknown subcommand: #{action}. Use one of: " \
-                "#{[*::Homebrew::Cooldown::App::ACTIONS, "alias", "unalias"].join(", ")}."
-        end
+        require_relative "../lib/cooldown/config_file"
         require_relative "../lib/cooldown/homebrew/brew_command"
+        return config if action == "config"
+
         command = ::Homebrew::Cooldown::BrewCommand.new(action, @brew_argv)
-        minimum_age = hours
+        rules = self.rules
+        return stats(command, rules) if action == "stats"
+
         update_once
         dry_run = args.dry_run? || command.dry_run?
         # `brew install` does the same before it loads the named packages.
         command.prepare_taps(action) if !dry_run && action != "outdated"
-        app = app(command, minimum_age, dry_run:)
+        app = app(command, rules, dry_run:)
         # Homebrew reports progress on standard output while planning. Keep that for the result.
         output = $stdout
         begin
@@ -136,13 +153,63 @@ module Homebrew
         end
       end
 
-      sig { returns(Integer) }
-      def hours
-        value = args.hours || ENV["HOMEBREW_COOLDOWN_HOURS"].presence || DEFAULT_HOURS.to_s
-        raise UsageError, "The minimum age must be a whole number of hours, not #{value.inspect}." unless
-          value.match?(/\A\d+\z/)
+      sig { returns(::Homebrew::Cooldown::ConfigFile) }
+      def config_file
+        ::Homebrew::Cooldown::ConfigFile.new("#{ENV.fetch("HOMEBREW_USER_CONFIG_HOME")}/cooldown.yml")
+      end
 
-        value.to_i
+      sig { returns(::Homebrew::Cooldown::Rules) }
+      def rules
+        option, environment = [args.hours, ENV["HOMEBREW_COOLDOWN_HOURS"].presence].map do |value|
+          next if value.nil?
+          raise UsageError, "The minimum age must be a whole number of hours, not #{value.inspect}." unless
+            value.match?(/\A\d+\z/)
+
+          value.to_i
+        end
+        file = config_file.read
+        ::Homebrew::Cooldown::Rules.new(option:, environment:, default: file.fetch(:default),
+                                        formulae: file.fetch(:formula), casks: file.fetch(:cask))
+      rescue ::Homebrew::Cooldown::ConfigFile::Error => e
+        odie e.message
+      end
+
+      sig { params(command: ::Homebrew::Cooldown::BrewCommand, rules: ::Homebrew::Cooldown::Rules).void }
+      def stats(command, rules)
+        others = command.options.values.flatten - ::Homebrew::Cooldown::Arguments::GLOBAL
+        raise UsageError, "`brew cooldown stats` does not take #{others.join(", ")}." if others.any?
+
+        days = args.days || DEFAULT_DAYS.to_s
+        raise UsageError, "`--days` must be a whole number from 7 to 365." unless
+          days.match?(/\A(?:[7-9]|[1-9]\d|[12]\d\d|3[0-5]\d|36[0-5])\z/)
+
+        require_relative "../lib/cooldown/homebrew/github_client"
+        require_relative "../lib/cooldown/homebrew/planner"
+        require_relative "../lib/cooldown/release_history"
+        require_relative "../lib/cooldown/stats"
+        client = ::Homebrew::Cooldown::GitHubClient.new
+        odie "This needs a GitHub token. Run `gh auth login` or set `HOMEBREW_GITHUB_API_TOKEN`." unless
+          client.authenticated?
+
+        packages = ::Homebrew::Cooldown::Planner.new(command.args).packages
+        $stderr.puts "Reading the history of #{packages.length} packages from GitHub..." if packages.length > 5
+        now = Time.now
+        starts = ::Homebrew::Cooldown::ReleaseHistory.new(client)
+                                                     .load(packages, from: now - (days.to_i * 24 * 3600))
+        result = ::Homebrew::Cooldown::Stats.new(starts, rules:, days: days.to_i, now:, all: command.names.any?,
+                                                         style: style($stdout))
+        puts(args.json? ? result.json : result.text)
+      end
+
+      sig { void }
+      def config
+        require_relative "../lib/cooldown/homebrew/config_command"
+        command = ::Homebrew::Cooldown::ConfigCommand.new(
+          file: config_file, rules:, dry_run: args.dry_run?, json: args.json?, style: style($stdout),
+        )
+        puts command.run(@brew_argv)
+      rescue ::Homebrew::Cooldown::ConfigFile::Error => e
+        odie e.message
       end
 
       # Update first and then freeze the package definitions, so that what was checked is what gets
@@ -159,10 +226,10 @@ module Homebrew
       end
 
       sig {
-        params(command: ::Homebrew::Cooldown::BrewCommand, minimum_age: Integer, dry_run: T::Boolean)
+        params(command: ::Homebrew::Cooldown::BrewCommand, rules: ::Homebrew::Cooldown::Rules, dry_run: T::Boolean)
           .returns(::Homebrew::Cooldown::App)
       }
-      def app(command, minimum_age, dry_run:)
+      def app(command, rules, dry_run:)
         require_relative "../lib/cooldown/homebrew/cve_checker"
         require_relative "../lib/cooldown/homebrew/github_client"
         require_relative "../lib/cooldown/homebrew/planner"
@@ -182,7 +249,7 @@ module Homebrew
             environment = { "HOMEBREW_NO_AUTO_UPDATE" => "1", **environment }
             system(environment, HOMEBREW_BREW_FILE.to_s, *arguments, out: (json ? :err : :out)) == true
           },
-          hours: minimum_age, dry_run:, json:, options: command.options,
+          rules:, dry_run:, json:, options: command.options,
           ignored: args.ignore_cooldown || [], excluded: args.exclude || [],
           out_style: style($stdout), err_style: style($stderr)
         )

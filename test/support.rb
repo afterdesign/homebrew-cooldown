@@ -91,7 +91,7 @@ module TestSupport
         commands << [environment, arguments]
         true
       end
-      App.new(planner:, ages:, cves:, brew:, out:, err:, now: NOW, hours: 48, **options).run(action, names)
+      App.new(planner:, ages:, cves:, brew:, out:, err:, now: NOW, rules: Rules.new, **options).run(action, names)
     end
     { success:, commands:, out: out.string, err: err.string }
   end

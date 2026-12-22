@@ -12,9 +12,10 @@ module Homebrew
     class BrewCommand
       attr_reader :args
 
-      # `outdated` shows what `upgrade` would do, so it takes the same options.
+      # `outdated` shows what `upgrade` would do, so it takes the same options. `stats` and `config` only
+      # use it to find packages.
       def initialize(action, argv)
-        action = "upgrade" if action == "outdated"
+        action = "upgrade" if %w[outdated stats config].include?(action)
         require "cmd/#{action}"
         @argv = argv
         @parser = AbstractCommand.command(action).parser

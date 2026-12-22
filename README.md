@@ -87,11 +87,11 @@ mesa         26.3.3    3h 53m  hold      available in 1d 20h; dependency llvm 23
 
 | Option | Effect |
 | --- | --- |
-| `--hours=N` | Minimum age in hours. Defaults to `HOMEBREW_COOLDOWN_HOURS` or 48 |
+| `--hours=N` | Minimum age in hours for all packages in this run. Replaces the [configured cooldowns](#configuration) |
 | `--dry-run`, `-n` | Shows the decisions and the `brew` commands that would run. Installs nothing |
 | `--exclude=a,b` | Leaves these packages out. A package that would have to upgrade an excluded dependency waits |
 | `--ignore-cooldown=a,b` | Does not wait for these packages. Dependencies that are too new must be named too |
-| `--json` | Prints the decisions as JSON on standard output |
+| `--json` | Prints the result as JSON on standard output |
 
 **All other options are those of `brew install`, `brew upgrade` and `brew reinstall`**, such as
 `--cask`, `--greedy`, `--build-from-source`, `--force`, `--appdir=...` or `--yes`. Homebrew's own
@@ -109,6 +109,77 @@ Differences from plain `brew`:
 
 The exit code is 1 if a package given by name was held or an installation failed. `upgrade` without
 names exits with 0 even if some packages have to wait.
+
+## Configuration
+
+The cooldown is 48 hours unless you change it. To set it for one package, or for all others:
+
+```bash
+brew cooldown config set mise 12h
+```
+
+```bash
+brew cooldown config set default 3d
+```
+
+Times are whole hours (`12h`) or days (`2d`). Add `--formula` or `--cask` if both exist under the same
+name. `brew cooldown config unset mise` removes a rule, and `--dry-run` only shows the change.
+
+To show all rules, including those that cannot be changed:
+
+```bash
+brew cooldown config
+```
+
+The rules are stored in `~/.homebrew/cooldown.yml`, or in `$XDG_CONFIG_HOME/homebrew/cooldown.yml` if
+that variable is set. You can edit the file by hand:
+
+```yaml
+default: 48h
+formulae:
+  mise: 12h
+  hashicorp/tap/terraform: 3d
+casks:
+  codex: 1d
+```
+
+- Packages from other taps need their full name.
+- If the file has an error, such as an unknown key, a name given twice or a time without a unit,
+  `brew cooldown` stops with the line number and installs nothing.
+- The first of these applies: `--hours`, the rule for the package, `HOMEBREW_COOLDOWN_HOURS`, `default`
+  in the file, 48 hours.
+- A rule also applies when the package is a dependency of another one, but does not extend to its own
+  dependencies.
+- `0h` turns off the cooldown for a package. It is still held if its age is unknown.
+
+## Packages with frequent updates
+
+Only the current version of a package can be installed, so every new version restarts the wait. A
+package with daily versions may rarely get past the cooldown. To see which of your packages are
+affected:
+
+```bash
+brew cooldown stats
+```
+
+```
+Package   Type     Versions  Cooldown  Available  Longest wait
+mise      formula  62        48h       13%        12d 2h
+awscli    formula  68        48h       17%        7d 17h
+codex     cask     34        48h       44%        5d 21h
+```
+
+- **Available** is the share of the time in which the current version was old enough to install.
+- **Longest wait** is the longest time from a new version until one was old enough.
+
+A package is listed if it had at least 3 new versions and was available less than half of the time, or
+if the longest wait was over 7 days. The command suggests a shorter cooldown where that would help. A
+shorter cooldown also means less protection.
+
+Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
+another period than 90 days, and `--hours=N` to try out a cooldown. The command needs a GitHub token,
+only covers homebrew/core and homebrew/cask, and takes about a minute for 130 packages. It uses commit
+dates, so the numbers are approximate.
 
 ## Rules
 
@@ -186,6 +257,8 @@ The function **does not cover**:
 - Ages of packages from other taps are only known if the tap is on GitHub. Others wait.
 - Formulae without a source that `brew vulns` supports have no CVE exception. Some fixes cannot be
   proven, in which case the normal cooldown applies.
+- A package that gets new versions more often than its cooldown can stay outdated for a long time. See
+  [Packages with frequent updates](#packages-with-frequent-updates).
 - During an upgrade under the CVE exception, Homebrew's check of dependent packages is turned off if
   one of them has to wait.
 - The command uses Homebrew's internal API, which may change without notice.

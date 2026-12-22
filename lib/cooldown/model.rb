@@ -39,6 +39,9 @@ module Homebrew
         error.message.to_s.strip.lines.first&.strip || error.class.name
       end
 
+      # As in the config file.
+      def self.hours(hours) = "#{hours}h"
+
       def self.duration(seconds)
         minutes = [(seconds / 60.0).ceil, 0].max
         days, minutes = minutes.divmod(24 * 60)

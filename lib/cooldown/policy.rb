@@ -6,7 +6,8 @@ require_relative "model"
 module Homebrew
   module Cooldown
     # Whether one package version is old enough. `role` is nil for the package itself.
-    Check = Struct.new(:package, :role, :state, :publication, :age, :available_at, :reason, keyword_init: true) do
+    Check = Struct.new(:package, :role, :hours, :state, :publication, :age, :available_at, :reason,
+                       keyword_init: true) do
       def ok? = [:old_enough, :ignored].include?(state)
     end
 
@@ -37,9 +38,9 @@ module Homebrew
       REASONS = 3
 
       # `cves` is called with a package and returns a CveResult. It is only used for blocked upgrades.
-      def initialize(ages:, hours:, now:, ignored: [], excluded: [], cves: nil)
+      def initialize(ages:, rules:, now:, ignored: [], excluded: [], cves: nil)
         @ages = ages
-        @threshold = hours * 3600
+        @rules = rules
         @now = now
         @ignored = ignored
         @excluded = excluded
@@ -67,7 +68,8 @@ module Homebrew
         base[:held_dependents] = excluded_dependents
         if blockers.empty?
           reason = own.reason
-          reason = "older than #{Format.duration(@threshold)}" if own.state == :old_enough
+          minimum_age = Format.duration(own.hours * 3600)
+          reason = "older than #{minimum_age}" if own.state == :old_enough
           return Decision.new(**base, action: :allow, reason:)
         end
 
@@ -93,23 +95,25 @@ module Homebrew
 
       def check(package, role: nil)
         age = @ages[package]
+        hours = @rules.hours(package)
+        threshold = hours * 3600
         if package.matches?(@ignored) && !package.error
           publication = age unless age.is_a?(Unknown)
-          return Check.new(package:, role:, state: :ignored, publication:, age: publication && (@now - age.time),
-                           reason: "cooldown ignored")
+          return Check.new(package:, role:, hours:, state: :ignored, publication:,
+                           age: publication && (@now - age.time), reason: "cooldown ignored")
         end
         if age.is_a?(Unknown)
-          return Check.new(package:, role:, state: :unknown,
+          return Check.new(package:, role:, hours:, state: :unknown,
                            reason: "age unknown: #{age.message}")
         end
 
         seconds = @now - age.time
-        if seconds >= @threshold
-          Check.new(package:, role:, state: :old_enough, publication: age, age: seconds, reason: "old enough")
+        if seconds >= threshold
+          Check.new(package:, role:, hours:, state: :old_enough, publication: age, age: seconds, reason: "old enough")
         else
-          remaining = Format.duration(@threshold - seconds)
-          Check.new(package:, role:, state: :young, publication: age, age: seconds,
-                    available_at: age.time + @threshold, reason: "available in #{remaining}")
+          remaining = Format.duration(threshold - seconds)
+          Check.new(package:, role:, hours:, state: :young, publication: age, age: seconds,
+                    available_at: age.time + threshold, reason: "available in #{remaining}")
         end
       end
 

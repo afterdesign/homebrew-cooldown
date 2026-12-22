@@ -5,7 +5,7 @@ module Homebrew
   module Cooldown
     # Separates the options of `brew cooldown` from those of the `brew` command it stands in for.
     module Arguments
-      WITH_VALUE = %w[--hours --exclude --ignore-cooldown].freeze
+      WITH_VALUE = %w[--hours --days --exclude --ignore-cooldown].freeze
       SWITCHES = %w[--json --dry-run -n].freeze
       GLOBAL = %w[-d --debug -q --quiet -v --verbose].freeze
 

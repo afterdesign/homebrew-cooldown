@@ -42,6 +42,21 @@ module Homebrew
         end
       end
 
+      # The named or all installed packages, without anything they need.
+      def packages
+        items = @args.named.to_formulae_and_casks if @args.named.any?
+        items ||= installed
+        items.map { |item| package(item) }
+      end
+
+      def installed
+        only = @args.only_formula_or_cask
+        items = []
+        items += Formula.installed.sort if only != :cask
+        items += Cask::Caskroom.casks if only != :formula
+        items
+      end
+
       def formula_plan(formula)
         raise "it is not from a tap; use `command brew`" unless formula.tap
 

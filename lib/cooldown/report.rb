@@ -4,7 +4,7 @@
 require "json"
 require "time"
 require_relative "policy"
-require_relative "style"
+require_relative "table"
 
 module Homebrew
   module Cooldown
@@ -22,19 +22,9 @@ module Homebrew
       end
 
       def text
-        rows = [HEADERS, *@decisions.map { |decision| row(decision) }]
-        widths = HEADERS.each_index.map { |index| rows.map { |row| row.fetch(index).length }.max }
-        widths[-1] = 0
-        header, *lines = rows.map do |row|
-          row.each_with_index.map { |cell, index| cell.ljust(widths.fetch(index)) }
-        end
-        lines.zip(@decisions) do |cells, decision|
-          cells[0] = @style.apply(:bold, cells.fetch(0))
-          cells[3] = @style.apply(COLORS.fetch(decision.action), cells.fetch(3))
-        end
-        lines.map! { |cells| cells.join("  ") }
-        header = @style.apply(:bold, header.join("  "))
-        [header, *lines, *@decisions.flat_map { |decision| notes(decision) }].join("\n")
+        lines = Table.lines(HEADERS, @decisions.map { |decision| row(decision) }, style: @style, colored: 3,
+                            colors: @decisions.map { |decision| COLORS.fetch(decision.action) })
+        [*lines, *@decisions.flat_map { |decision| notes(decision) }].join("\n")
       end
 
       def json
@@ -101,6 +91,7 @@ module Homebrew
       def check_hash(check)
         published_at = check.publication&.time
         { published_at: published_at&.utc&.iso8601, published_at_or_before: check.publication&.at_least,
+          threshold_hours: check.hours,
           age_hours: check.age && (check.age / 3600.0).floor(1) }
       end
     end
