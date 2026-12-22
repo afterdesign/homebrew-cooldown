@@ -16,11 +16,12 @@ module Homebrew
 
       def releases = @versions.count { |start, _| start >= @from }
 
-      # The length of the period in seconds. Shorter than asked for if the package is newer.
-      def period = @now - @from
-
-      # The average time in seconds between new versions, or nil without any.
-      def interval = (period / releases if releases.positive?)
+      # The shortest, average and longest time in seconds between two versions of the period, or nil if it
+      # has fewer than two.
+      def gaps
+        gaps = @versions[0...-1].filter_map { |start, stop| stop - start if start >= @from }
+        [gaps.min, gaps.sum / gaps.length, gaps.max] if gaps.any?
+      end
 
       # How many new versions were replaced by the next one before they were old enough. The current
       # version is not counted, as it can still become old enough.

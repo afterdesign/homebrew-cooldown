@@ -42,6 +42,12 @@ test "missed updates are the versions replaced before the cooldown was over" do
   assert_equal [0, 0, 1, 3], [mixed.missed(0), mixed.missed(24), mixed.missed(25), mixed.missed(49)]
 end
 
+test "gaps are the times between versions of the period" do
+  assert_equal [1 * DAY, 2 * DAY, 3 * DAY], frequency(20, 6, 5, 3, 0).gaps
+  assert_equal nil, frequency(20, 6).gaps
+  assert_equal nil, frequency(20).gaps
+end
+
 test "no cooldown means no wait" do
   assert_equal [1.0, 0], [frequency(20, 1).available(0), frequency(20, 1).longest_wait(0)]
 end
@@ -116,14 +122,14 @@ test "statistics list frequent packages and suggest a shorter cooldown" do
   options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
   text = Homebrew::Cooldown::Stats.new(starts, **options).text
   assert_includes text, "2 of 3 packages"
-  assert text.match?(/^daily +formula +every 21h 50m +48h +10 of 11 +12d 0h\napp /)
-  assert_includes text, "daily got 11 new versions, one every 21h 50m"
+  assert text.match?(/^daily +formula +1d 0h to 1d 0h, avg 1d 0h +48h +10 of 11 +12d 0h\napp /)
+  assert_includes text, "daily got 11 new versions, one every 1d 0h"
   assert_includes text, "brew cooldown config set --formula daily 12h"
   assert_equal false, text.include?("--cask app")
   assert !text.match?(/^rare/)
   assert_includes text, "Not checked (limit): odd"
   all = Homebrew::Cooldown::Stats.new(starts, **options, all: true).text
-  assert all.match?(/^rare +formula +none +48h +0 of 0/)
+  assert all.match?(/^rare +formula +no new versions +48h +0 of 0/)
   data = JSON.parse(Homebrew::Cooldown::Stats.new(starts, **options).json).fetch("packages")
   suggested = data.to_h { |item| item.values_at("name", "suggested_hours") }
   assert_equal({ "daily" => 12, "app" => nil, "rare" => nil, "odd" => nil }, suggested)
@@ -134,7 +140,7 @@ test "statistics compare the rules with another cooldown" do
   starts = { package("daily") => daily, package("rare") => [NOW - (50 * DAY)] }
   options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
   text = Homebrew::Cooldown::Stats.new(starts, **options, trial: 12).text
-  assert text.match?(/^daily +formula +every 21h 50m +48h -> 12h +10 -> 0 of 11 +12d 0h -> 12h 0m$/)
+  assert text.match?(/^daily +formula +1d 0h to 1d 0h, avg 1d 0h +48h -> 12h +10 -> 0 of 11 +12d 0h -> 12h 0m$/)
   assert_includes text, "1 of 2 packages"
   assert_includes text, "for all packages, it would be 0."
   assert_includes text, "With 12h, it would be 0 of 11"

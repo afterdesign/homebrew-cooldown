@@ -9,7 +9,7 @@ module Homebrew
   module Cooldown
     # Shows which packages get new versions so often that they rarely get past the cooldown.
     class Stats
-      HEADERS = ["Package", "Type", "New version", "Cooldown", "Missed updates", "Longest block"].freeze
+      HEADERS = ["Package", "Type", "Time between versions", "Cooldown", "Missed updates", "Longest block"].freeze
       # Cooldowns to suggest, in hours.
       SHORTER = [24, 12, 6].freeze
 
@@ -84,10 +84,8 @@ module Homebrew
         rows = items.map do |item|
           type = item.package.kind.to_s
           type += " *" if item.self_updating?
-          interval = item.frequency.interval
-          interval = interval ? "every #{Format.duration(interval)}" : "none"
           missed = compare(item) { |hours| item.missed(hours) }
-          [item.package.name, type, interval, compare(item) { |hours| Format.hours(hours) },
+          [item.package.name, type, between(item.frequency), compare(item) { |hours| Format.hours(hours) },
            "#{missed} of #{item.frequency.releases}",
            compare(item) { |hours| Format.duration(item.frequency.longest_wait(hours)) }]
         end
@@ -99,21 +97,30 @@ module Homebrew
         Table.lines(HEADERS, rows, style: @style, colored: 4, colors:)
       end
 
+      def between(frequency)
+        shortest, average, longest = frequency.gaps&.map { |gap| Format.duration(gap) }
+        return "#{shortest} to #{longest}, avg #{average}" if shortest
+        return "only one version" if frequency.releases == 1
+
+        "no new versions"
+      end
+
       # The value for the current cooldown and, if there is one, for the trial.
       def compare(item, &block) = [item.hours, @trial].compact.map(&block).join(" -> ")
 
       # Puts the first row into words.
       def explanation(item)
         name = item.package.name
-        interval = Format.duration(item.frequency.interval)
+        shortest, average, = item.frequency.gaps.map { |gap| Format.duration(gap) }
         longest = Format.duration(item.frequency.longest_wait(item.hours))
         hours = Format.hours(item.hours)
         releases = item.frequency.releases
         missed = item.missed(item.hours)
         lines = ["",
-                 "For example, #{name} got #{releases} new versions, one every #{interval} on average. With a",
-                 "cooldown of #{hours}, #{missed} of them could never be installed, as the next one came out before",
-                 "the cooldown was over. The longest wait for a version you could install was #{longest}."]
+                 "For example, #{name} got #{releases} new versions, one every #{average} on average and two",
+                 "of them only #{shortest} apart. With a cooldown of #{hours}, #{missed} of them could never be",
+                 "installed, as the next one came out before the cooldown was over. The longest wait for",
+                 "a version you could install was #{longest}."]
         return lines unless @trial
 
         longest = Format.duration(item.frequency.longest_wait(@trial))
@@ -141,7 +148,10 @@ module Homebrew
         base = { name: item.package.name, type: item.package.kind, cooldown_hours: item.hours, error: item.error }
         return base if item.error
 
-        result = { **base, versions: item.frequency.releases,
+        gaps = item.frequency.gaps || []
+        shortest, average, longest = gaps.map { |gap| (gap / 3600.0).round(1) }
+        result = { **base, versions: item.frequency.releases, shortest_gap_hours: shortest,
+                   average_gap_hours: average, longest_gap_hours: longest,
                    **outcome(item, item.hours), updates_itself: item.self_updating?,
                    suggested_hours: item.suggestion }
         result[:trial] = { cooldown_hours: @trial, **outcome(item, @trial) } if @trial

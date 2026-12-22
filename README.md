@@ -163,12 +163,13 @@ brew cooldown stats
 ```
 
 ```
-Package   Type     New version     Cooldown  Missed updates  Longest block
-mise      formula  every 1d 10h    48h       47 of 62        12d 2h
-awscli    formula  every 1d 7h     48h       53 of 68        7d 17h
-codex     cask     every 2d 15h    48h       20 of 34        5d 21h
+Package  Type     Time between versions        Cooldown  Missed updates  Longest block
+mise     formula  3h 43m to 5d 6h, avg 1d 10h  48h       47 of 62        12d 2h
+awscli   formula  1h 42m to 5d 6h, avg 1d 7h   48h       53 of 68        7d 17h
+codex    cask     2h 38m to 8d 3h, avg 2d 13h  48h       20 of 34        5d 21h
 ```
 
+- **Time between versions** is the shortest, longest and average time from one version to the next.
 - **Missed updates** is the number of new versions that you could never have installed, as the next one
   came out before the cooldown was over. The current version does not count, as it can still get there.
 - **Longest block** is the longest wait from a new version until there was one that you could install.
@@ -184,10 +185,10 @@ brew cooldown stats --hours=12
 ```
 
 ```
-Package   Type     New version     Cooldown    Missed updates  Longest block
-mise      formula  every 1d 10h    48h -> 12h  47 -> 4 of 62   12d 2h -> 23h 57m
-awscli    formula  every 1d 7h     48h -> 12h  53 -> 12 of 68  7d 17h -> 1d 11h
-codex     cask     every 2d 15h    48h -> 12h  20 -> 4 of 34   5d 21h -> 21h 30m
+Package  Type     Time between versions        Cooldown    Missed updates  Longest block
+mise     formula  3h 43m to 5d 6h, avg 1d 10h  48h -> 12h  47 -> 4 of 62   12d 2h -> 23h 57m
+awscli   formula  1h 42m to 5d 6h, avg 1d 7h   48h -> 12h  53 -> 12 of 68  7d 17h -> 1d 11h
+codex    cask     2h 38m to 8d 3h, avg 2d 13h  48h -> 12h  20 -> 4 of 34   5d 21h -> 21h 30m
 ```
 
 Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
