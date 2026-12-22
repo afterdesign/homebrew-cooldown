@@ -1,0 +1,10 @@
+#!/bin/bash
+# Runs all tests with Homebrew's own Ruby. Nothing touches the network or installed packages.
+set -euo pipefail
+
+directory="$(cd "$(dirname "$0")" && pwd)"
+ruby="$(brew --repository)/Library/Homebrew/vendor/portable-ruby/current/bin/ruby"
+
+"${ruby}" -w -e 'ARGV.each { |file| require file }; TestSupport.run' "${directory}"/*_test.rb
+"${directory}/wrapper_test.sh" bash
+"${directory}/wrapper_test.sh" zsh
