@@ -71,7 +71,7 @@ module Homebrew
           return Decision.new(**base, action: :allow, reason:)
         end
 
-        cves = @cves&.call(package) if package.formula? && package.installed?
+        cves = @cves&.call(package) if package.formula? && package.installed? && !package.latest
         if cves&.fixed&.any?
           young = blockers.select { |blocker| blocker.role == :dependency }.map(&:package)
           held = blockers.select { |blocker| blocker.role == :dependent }.map(&:package)

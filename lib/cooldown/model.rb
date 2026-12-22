@@ -1,6 +1,8 @@
 # typed: true
 # frozen_string_literal: true
 
+require "shellwords"
+
 module Homebrew
   module Cooldown
     # The age of a version could not be established, so it must be held.
@@ -29,6 +31,10 @@ module Homebrew
 
     # Human-readable durations and errors.
     module Format
+      def self.command(arguments)
+        arguments.map { |text| text.match?(%r{\A[\w@%+=:,./-]+\z}) ? text : text.shellescape }.join(" ")
+      end
+
       def self.error(error)
         error.message.to_s.strip.lines.first&.strip || error.class.name
       end

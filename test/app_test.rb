@@ -137,3 +137,19 @@ test "--json prints only JSON" do
   item = data.fetch("packages").first
   assert_equal ["hold", 5.0, "2026-12-24T07:00:00Z"], item.values_at("decision", "age_hours", "available_at")
 end
+
+test "options are passed to `brew` for the kinds of packages they apply to" do
+  options = { formula: ["--force", "--HEAD"], cask: ["--force"] }
+  items = [package, package("app", kind: :cask), package("young")]
+  result = run_app("install", items, ages: { "foo" => 100, "app" => 100, "young" => 1 }, options:,
+                                     names: ["foo", "app", "young"])
+  assert_equal [["install", "--formula", "--force", "--HEAD", "foo"], ["install", "--cask", "--force", "app"]],
+               result[:commands].map(&:last)
+  assert_includes result[:err], "install --ignore-cooldown=young --force --HEAD foo app young"
+end
+
+test "HEAD has no age and no CVE exception" do
+  result = run_app("upgrade", [package(latest: true)], ages: {}, cves: ->(_) { raise "must not be asked" })
+  assert_equal [], result[:commands]
+  assert_includes result[:out], "HEAD cannot be dated"
+end

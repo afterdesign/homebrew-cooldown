@@ -39,7 +39,7 @@ module Homebrew
       # Answers that need no request.
       def local(package)
         return Unknown.new(package.error) if package.error
-        return Unknown.new("`version :latest` cannot be dated") if package.latest
+        return Unknown.new("`version :latest` and HEAD cannot be dated") if package.latest
         return Unknown.new("not from a tap with a known source file") if [package.tap_name, package.path,
                                                                           package.checksum].any?(&:nil?)
 

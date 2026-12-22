@@ -13,9 +13,10 @@ module Homebrew
       ACTIONS = %w[outdated upgrade install reinstall].freeze
 
       # `planner.plan(action, names)` returns packages. `brew` is called with an environment and the
-      # arguments of a `brew` command, and returns whether it succeeded.
+      # arguments of a `brew` command, and returns whether it succeeded. `options` are passed on to
+      # `brew` for each kind of package.
       def initialize(planner:, ages:, cves:, brew:, out:, err:, hours:, now: Time.now, dry_run: false,
-                     json: false, ignored: [], excluded: [])
+                     json: false, ignored: [], excluded: [], options: {})
         @planner = planner
         @ages = ages
         @cves = cves
@@ -28,6 +29,7 @@ module Homebrew
         @json = json
         @ignored = ignored
         @excluded = excluded
+        @options = options
       end
 
       # Returns whether everything that was asked for could be done.
@@ -44,8 +46,8 @@ module Homebrew
           held_names = held.map { |decision| decision.package.name }
           @err.puts "Held by the cooldown: #{held_names.join(", ")}"
           skip = override(held)
-          @err.puts "To install anyway: brew cooldown #{action} --ignore-cooldown=#{skip} #{names.join(" ")}" if
-            skip != ""
+          retry_command = [action, "--ignore-cooldown=#{skip}", *@options.values.flatten.uniq, *names]
+          @err.puts "To install anyway: brew cooldown #{Format.command(retry_command)}" if skip != ""
           return false
         end
         succeeded
@@ -60,7 +62,8 @@ module Homebrew
         groups = [[alone, { "HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK" => "1" }], [together, {}]]
         groups.flat_map do |group, environment|
           group.group_by { |decision| decision.package.kind }.map do |kind, members|
-            [environment, [action, "--#{kind}", *members.map { |decision| decision.package.name }]]
+            names = members.map { |decision| decision.package.name }
+            [environment, [action, "--#{kind}", *@options.fetch(kind, []), *names]]
           end
         end
       end
@@ -95,7 +98,7 @@ module Homebrew
       def run_brew(environment, arguments)
         if @dry_run
           settings = environment.map { |name, value| "#{name}=#{value} " }.join
-          (@json ? @err : @out).puts "Would run: #{settings}brew #{arguments.join(" ")}"
+          (@json ? @err : @out).puts "Would run: #{settings}brew #{Format.command(arguments)}"
           return true
         end
 
