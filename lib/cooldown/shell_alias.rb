@@ -15,15 +15,30 @@ module Homebrew
         @script = script
       end
 
-      # Does nothing if the tap is gone, so that an old line cannot break the shell.
-      def line = "[ -r \"#{@script}\" ] && . \"#{@script}\" # added by `brew cooldown alias`"
+      # Says so if the script is gone, as `brew install` would otherwise skip the cooldown unnoticed.
+      def line
+        "if [ -r \"#{@script}\" ]; then . \"#{@script}\"; " \
+          "else echo \"brew cooldown is not active: run 'brew cooldown alias' or remove this line " \
+          "from your shell profile\" >&2; fi # added by `brew cooldown alias`"
+      end
 
-      def added? = content.match?(PATTERN)
+      # :none, :current, or :stale if the line loads the script of another tap.
+      def state
+        lines = content.lines.grep(PATTERN)
+        return :none if lines.empty?
+
+        # A line added by hand can contain `$(brew --repository)`, so compare only the tap and below.
+        path = @script.to_s.split("/").last(4).join("/")
+        lines.all? { |line| line.include?("/#{path}") } ? :current : :stale
+      end
 
       # Both write in place rather than replacing the file, as a profile is often a symlink.
       def add
-        separator = "\n" if !content.empty? && !content.end_with?("\n")
-        File.open(@profile, "a") { |file| file.write("#{separator}#{line}\n") }
+        lines = content.lines
+        lines[-1] = "#{lines.last.chomp}\n" if lines.any?
+        position = lines.index { |line| line.match?(PATTERN) } || lines.length
+        lines = lines.grep_v(PATTERN)
+        File.write(@profile, lines.insert(position, "#{line}\n").join)
       end
 
       def remove

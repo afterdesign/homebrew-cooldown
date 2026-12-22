@@ -93,6 +93,13 @@ module Homebrew
 
       private
 
+      sig { params(stream: IO).returns(::Homebrew::Cooldown::Style) }
+      def style(stream)
+        enabled = T.let(false, T::Boolean)
+        Tty.with(stream) { enabled = Tty.color? }
+        ::Homebrew::Cooldown::Style.new(enabled:)
+      end
+
       sig { params(action: String).void }
       def change_alias(action)
         raise UsageError, "`brew cooldown #{action}` takes no other arguments." if
@@ -109,11 +116,13 @@ module Homebrew
         profile = File.expand_path(Utils::Shell.profile)
         shell_alias = ::Homebrew::Cooldown::ShellAlias.new(profile:, script: tap/"shell/brew-cooldown.sh")
         adding = action == "alias"
-        if shell_alias.added? == adding
-          state = adding ? "already" : "not"
-          puts "Nothing to do: the alias is #{state} in #{profile}."
+        state = shell_alias.state
+        if state == (adding ? :current : :none)
+          puts "Nothing to do: the alias is #{adding ? "already" : "not"} in #{profile}."
           return
         end
+
+        puts "The alias in #{profile} loads another tap and will be replaced." if adding && state == :stale
 
         if args.dry_run?
           puts(adding ? "Would add to #{profile}:\n  #{shell_alias.line}" : "Would remove the alias from #{profile}.")
@@ -173,7 +182,8 @@ module Homebrew
             system(environment, HOMEBREW_BREW_FILE.to_s, *arguments, out: (json ? :err : :out)) == true
           },
           hours: minimum_age, dry_run:, json:, options: command.options,
-          ignored: args.ignore_cooldown || [], excluded: args.exclude || []
+          ignored: args.ignore_cooldown || [], excluded: args.exclude || [],
+          out_style: style($stdout), err_style: style($stderr)
         )
       end
     end

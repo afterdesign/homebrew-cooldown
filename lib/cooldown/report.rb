@@ -4,6 +4,7 @@
 require "json"
 require "time"
 require_relative "policy"
+require_relative "style"
 
 module Homebrew
   module Cooldown
@@ -11,20 +12,29 @@ module Homebrew
     class Report
       HEADERS = %w[Package Versions Age Decision Reason].freeze
       LABELS = { allow: "ok", hold: "hold", skip: "skip" }.freeze
+      COLORS = { allow: :green, hold: :yellow, skip: :dim }.freeze
 
-      def initialize(decisions, hours:, now:)
+      def initialize(decisions, hours:, now:, style: Style.new)
         @decisions = decisions
         @hours = hours
         @now = now
+        @style = style
       end
 
       def text
         rows = [HEADERS, *@decisions.map { |decision| row(decision) }]
         widths = HEADERS.each_index.map { |index| rows.map { |row| row.fetch(index).length }.max }
-        lines = rows.map do |row|
-          row.each_with_index.map { |cell, index| cell.ljust(widths.fetch(index)) }.join("  ").rstrip
+        widths[-1] = 0
+        header, *lines = rows.map do |row|
+          row.each_with_index.map { |cell, index| cell.ljust(widths.fetch(index)) }
         end
-        [*lines, *@decisions.flat_map { |decision| notes(decision) }].join("\n")
+        lines.zip(@decisions) do |cells, decision|
+          cells[0] = @style.apply(:bold, cells.fetch(0))
+          cells[3] = @style.apply(COLORS.fetch(decision.action), cells.fetch(3))
+        end
+        lines.map! { |cells| cells.join("  ") }
+        header = @style.apply(:bold, header.join("  "))
+        [header, *lines, *@decisions.flat_map { |decision| notes(decision) }].join("\n")
       end
 
       def json

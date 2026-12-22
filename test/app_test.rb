@@ -153,3 +153,15 @@ test "HEAD has no age and no CVE exception" do
   assert_equal [], result[:commands]
   assert_includes result[:out], "HEAD cannot be dated"
 end
+
+test "colours do not change the text or the alignment" do
+  items = [package, package("longer-name")]
+  ages = { "foo" => 100, "longer-name" => 1 }
+  style = Homebrew::Cooldown::Style.new(enabled: true)
+  plain = run_app("upgrade", items, names: ["foo"], ages:, dry_run: true)
+  coloured = run_app("upgrade", items, names: ["foo"], ages:, dry_run: true, out_style: style, err_style: style)
+  assert_equal false, plain[:out].include?("\e")
+  assert_includes coloured[:out], "\e[1mbrew upgrade --formula foo\e[0m"
+  assert_includes coloured[:err], "  \e[1mbrew cooldown upgrade --ignore-cooldown=longer-name foo\e[0m"
+  assert_equal plain.values_at(:out, :err), coloured.values_at(:out, :err).map { |text| text.gsub(/\e\[\d+m/, "") }
+end

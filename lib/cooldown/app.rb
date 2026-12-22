@@ -16,7 +16,8 @@ module Homebrew
       # arguments of a `brew` command, and returns whether it succeeded. `options` are passed on to
       # `brew` for each kind of package.
       def initialize(planner:, ages:, cves:, brew:, out:, err:, hours:, now: Time.now, dry_run: false,
-                     json: false, ignored: [], excluded: [], options: {})
+                     json: false, ignored: [], excluded: [], options: {},
+                     out_style: Style.new, err_style: Style.new)
         @planner = planner
         @ages = ages
         @cves = cves
@@ -30,6 +31,8 @@ module Homebrew
         @ignored = ignored
         @excluded = excluded
         @options = options
+        @out_style = out_style
+        @err_style = err_style
       end
 
       # Returns whether everything that was asked for could be done.
@@ -44,10 +47,11 @@ module Homebrew
         held = decisions.select(&:held?)
         if held.any? && names.any?
           held_names = held.map { |decision| decision.package.name }
-          @err.puts "Held by the cooldown: #{held_names.join(", ")}"
+          @err.puts "", "Held by the cooldown: #{held_names.join(", ")}"
           skip = override(held)
           retry_command = [action, "--ignore-cooldown=#{skip}", *@options.values.flatten.uniq, *names]
-          @err.puts "To install anyway: brew cooldown #{Format.command(retry_command)}" if skip != ""
+          retry_command = @err_style.apply(:bold, "brew cooldown #{Format.command(retry_command)}")
+          @err.puts "To install anyway, run:", "  #{retry_command}" if skip != ""
           return false
         end
         succeeded
@@ -78,7 +82,7 @@ module Homebrew
       end
 
       def report(decisions)
-        report = Report.new(decisions, hours: @hours, now: @now)
+        report = Report.new(decisions, hours: @hours, now: @now, style: @out_style)
         if @json
           @out.puts report.json
         elsif decisions.empty?
@@ -98,7 +102,9 @@ module Homebrew
       def run_brew(environment, arguments)
         if @dry_run
           settings = environment.map { |name, value| "#{name}=#{value} " }.join
-          (@json ? @err : @out).puts "Would run: #{settings}brew #{Format.command(arguments)}"
+          stream, style = @json ? [@err, @err_style] : [@out, @out_style]
+          command = style.apply(:bold, "#{settings}brew #{Format.command(arguments)}")
+          stream.puts "Would run: #{command}"
           return true
         end
 

@@ -5,6 +5,7 @@ require "cask/caskroom"
 require "cask/upgrade"
 require "cask_dependent"
 require "cli/named_args"
+require "context"
 require "formula"
 require "install"
 require "upgrade"
@@ -14,6 +15,8 @@ module Homebrew
   module Cooldown
     # Works out what Homebrew would install, using the same code that installs it.
     class Planner
+      include Context
+
       # Tools that Homebrew installs to unpack a cask, by file extension or `container type:`.
       UNPACKERS = {
         "7z" => "p7zip", "7zip" => "p7zip", "p7zip" => "p7zip", "cab" => "cabextract", "lha" => "lha",
@@ -33,7 +36,10 @@ module Homebrew
       def plan(action, names)
         @action = action
         items = names.any? ? named(action) : outdated
-        items.map { |item| item.is_a?(Formula) ? formula_plan(item) : cask_plan(item) }
+        # Hides the downloads of small files that list the dependencies of a bottle.
+        with_context(quiet: !verbose?) do
+          items.map { |item| item.is_a?(Formula) ? formula_plan(item) : cask_plan(item) }
+        end
       end
 
       def formula_plan(formula)
