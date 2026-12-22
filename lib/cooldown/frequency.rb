@@ -16,11 +16,16 @@ module Homebrew
 
       def releases = @versions.count { |start, _| start >= @from }
 
-      # The shortest, average and longest time in seconds between two versions of the period, or nil if it
-      # has fewer than two.
+      # The shortest and the median time in seconds between two versions of the period. Empty if it has
+      # fewer than two.
       def gaps
-        gaps = @versions[0...-1].filter_map { |start, stop| stop - start if start >= @from }
-        [gaps.min, gaps.sum / gaps.length, gaps.max] if gaps.any?
+        gaps = @versions[0...-1].filter_map { |start, stop| stop - start if start >= @from }.sort
+        return [] if gaps.empty?
+
+        middle = gaps.length / 2
+        median = gaps.fetch(middle)
+        median = (gaps.fetch(middle - 1) + median) / 2 if gaps.length.even?
+        [gaps.first, median]
       end
 
       # How many new versions were replaced by the next one before they were old enough. The current
