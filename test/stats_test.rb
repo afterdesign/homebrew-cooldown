@@ -121,3 +121,20 @@ test "statistics list frequent packages and suggest a shorter cooldown" do
   suggested = data.to_h { |item| item.values_at("name", "suggested_hours") }
   assert_equal({ "daily" => 12, "app" => nil, "rare" => nil, "odd" => nil }, suggested)
 end
+
+test "statistics compare the rules with another cooldown" do
+  daily = 12.downto(0).map { |age| NOW - (age * DAY) }
+  starts = { package("daily") => daily, package("rare") => [NOW - (50 * DAY)] }
+  options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
+  text = Homebrew::Cooldown::Stats.new(starts, **options, trial: 12).text
+  assert text.match?(/^daily +formula +every 21h 50m +48h -> 12h +0 -> 5 of 10 days +12d 0h -> 12h 0m$/)
+  assert_includes text, "1 of 2 packages"
+  assert_includes text, "for all packages, it would be 0."
+  assert_includes text, "With 12h, it would have been possible on 5 days"
+  assert_includes text, "brew cooldown config set --formula daily 12h"
+  longer = Homebrew::Cooldown::Stats.new(starts, **options, trial: 72).text
+  assert_equal false, longer.include?("config set")
+  item = JSON.parse(Homebrew::Cooldown::Stats.new(starts, **options, trial: 12).json).fetch("packages").first
+  assert_equal [48, 0.0, 12, 5.0], [item["cooldown_hours"], item["upgrade_possible_days"],
+                                    *item["trial"].values_at("cooldown_hours", "upgrade_possible_days")]
+end

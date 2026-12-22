@@ -177,8 +177,21 @@ A package is listed if it had at least 3 new versions and an upgrade was possibl
 time, or if the longest block was over 7 days. The command suggests a shorter cooldown where that would
 help. A shorter cooldown also means less protection.
 
+To see what another cooldown would have changed, add it with `--hours`. This changes no settings:
+
+```bash
+brew cooldown stats --hours=12
+```
+
+```
+Package   Type     New version     Cooldown    Upgrade possible     Longest block
+mise      formula  every 1d 10h    48h -> 12h  11 -> 59 of 90 days  12d 2h -> 23h 57m
+awscli    formula  every 1d 7h     48h -> 12h  16 -> 59 of 90 days  7d 17h -> 1d 11h
+codex     cask     every 2d 15h    48h -> 12h  40 -> 74 of 90 days  5d 21h -> 21h 30m
+```
+
 Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
-another period than 90 days, and `--hours=N` to try out a cooldown. The command needs a GitHub token
+another period than 90 days. The command needs a GitHub token
 and takes about a minute for 130 packages. Packages from other taps are read from the local clone of the
 tap, as of the last `brew update`. The numbers are approximate, as they use commit dates.
 

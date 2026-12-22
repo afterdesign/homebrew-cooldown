@@ -29,7 +29,8 @@ module Homebrew
           Reinstall packages, unless they or their dependencies are too new.
 
           `brew cooldown stats` [<formula>|<cask> ...]:
-          Show which installed packages get new versions so often that the cooldown rarely ends.
+          Show which installed packages get new versions so often that the cooldown rarely ends. Add e.g.
+          `--hours=12` to see what another cooldown would change.
 
           `brew cooldown config`:
           Show all cooldown rules.
@@ -52,7 +53,8 @@ module Homebrew
           `command brew install --help`.
         EOS
         flag   "--hours=",
-               description: "Minimum age of a version in hours for all packages, in place of the configured rules."
+               description: "Minimum age of a version in hours for all packages, in place of the configured rules. " \
+                            "With `stats`, compare the rules with this cooldown."
         flag   "--days=",
                description: "With `stats`, look at this many past days. Defaults to #{DEFAULT_DAYS}."
         switch "-n", "--dry-run",
@@ -197,7 +199,8 @@ module Homebrew
         now = Time.now
         starts = ::Homebrew::Cooldown::ReleaseHistory.new(client, ::Homebrew::Cooldown::TapGit.new)
                                                      .load(packages, from: now - (days.to_i * 24 * 3600))
-        result = ::Homebrew::Cooldown::Stats.new(starts, rules:, days: days.to_i, now:, all: command.names.any?,
+        result = ::Homebrew::Cooldown::Stats.new(starts, rules: rules.configured, days: days.to_i, now:,
+                                                         trial: args.hours&.to_i, all: command.names.any?,
                                                          style: style($stdout))
         puts(args.json? ? result.json : result.text)
       end

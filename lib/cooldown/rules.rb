@@ -37,6 +37,11 @@ module Homebrew
         [BUILT_IN, "built-in"]
       end
 
+      # The rules as they are without `--hours`.
+      def configured
+        self.class.new(environment: @environment, default: @default, formulae: @formulae, casks: @casks)
+      end
+
       # Whether `--hours` replaces the rules for packages.
       def overridden? = !@option.nil?
     end
