@@ -35,6 +35,13 @@ test "a version that lasts exactly as long as the cooldown was available" do
   assert_equal 3 * DAY, frequency(4, 3, 0).longest_wait(48)
 end
 
+test "missed updates are the versions replaced before the cooldown was over" do
+  # Replaced after 1, 2 and 1.5 days. The last one is still waiting, and the first is before the period.
+  mixed = frequency(20, 5.5, 4.5, 2.5, 1)
+  assert_equal [4, 2], [mixed.releases, mixed.missed(48)]
+  assert_equal [0, 0, 1, 3], [mixed.missed(0), mixed.missed(24), mixed.missed(25), mixed.missed(49)]
+end
+
 test "no cooldown means no wait" do
   assert_equal [1.0, 0], [frequency(20, 1).available(0), frequency(20, 1).longest_wait(0)]
 end
@@ -109,14 +116,14 @@ test "statistics list frequent packages and suggest a shorter cooldown" do
   options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
   text = Homebrew::Cooldown::Stats.new(starts, **options).text
   assert_includes text, "2 of 3 packages"
-  assert text.match?(/^daily +formula +every 21h 50m +48h +0 of 10 days +12d 0h\napp /)
-  assert_includes text, "daily got a new version every 21h 50m"
+  assert text.match?(/^daily +formula +every 21h 50m +48h +10 of 11 +12d 0h\napp /)
+  assert_includes text, "daily got 11 new versions, one every 21h 50m"
   assert_includes text, "brew cooldown config set --formula daily 12h"
   assert_equal false, text.include?("--cask app")
   assert !text.match?(/^rare/)
   assert_includes text, "Not checked (limit): odd"
   all = Homebrew::Cooldown::Stats.new(starts, **options, all: true).text
-  assert all.match?(/^rare +formula +none +48h +10 of 10 days/)
+  assert all.match?(/^rare +formula +none +48h +0 of 0/)
   data = JSON.parse(Homebrew::Cooldown::Stats.new(starts, **options).json).fetch("packages")
   suggested = data.to_h { |item| item.values_at("name", "suggested_hours") }
   assert_equal({ "daily" => 12, "app" => nil, "rare" => nil, "odd" => nil }, suggested)
@@ -127,14 +134,14 @@ test "statistics compare the rules with another cooldown" do
   starts = { package("daily") => daily, package("rare") => [NOW - (50 * DAY)] }
   options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
   text = Homebrew::Cooldown::Stats.new(starts, **options, trial: 12).text
-  assert text.match?(/^daily +formula +every 21h 50m +48h -> 12h +0 -> 5 of 10 days +12d 0h -> 12h 0m$/)
+  assert text.match?(/^daily +formula +every 21h 50m +48h -> 12h +10 -> 0 of 11 +12d 0h -> 12h 0m$/)
   assert_includes text, "1 of 2 packages"
   assert_includes text, "for all packages, it would be 0."
-  assert_includes text, "With 12h, it would have been possible on 5 days"
+  assert_includes text, "With 12h, it would be 0 of 11"
   assert_includes text, "brew cooldown config set --formula daily 12h"
   longer = Homebrew::Cooldown::Stats.new(starts, **options, trial: 72).text
   assert_equal false, longer.include?("config set")
   item = JSON.parse(Homebrew::Cooldown::Stats.new(starts, **options, trial: 12).json).fetch("packages").first
-  assert_equal [48, 0.0, 12, 5.0], [item["cooldown_hours"], item["upgrade_possible_days"],
-                                    *item["trial"].values_at("cooldown_hours", "upgrade_possible_days")]
+  assert_equal [48, 10], item.values_at("cooldown_hours", "missed_updates")
+  assert_equal [12, 0], item["trial"].values_at("cooldown_hours", "missed_updates")
 end

@@ -22,6 +22,12 @@ module Homebrew
       # The average time in seconds between new versions, or nil without any.
       def interval = (period / releases if releases.positive?)
 
+      # How many new versions were replaced by the next one before they were old enough. The current
+      # version is not counted, as it can still become old enough.
+      def missed(hours)
+        @versions[0...-1].count { |start, stop| start >= @from && stop - start < hours * 3600 }
+      end
+
       # The share of the time in which the current version was old enough.
       def available(hours)
         return 0.0 if @versions.empty? || @now <= @from

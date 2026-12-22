@@ -9,7 +9,7 @@ module Homebrew
   module Cooldown
     # Shows which packages get new versions so often that they rarely get past the cooldown.
     class Stats
-      HEADERS = ["Package", "Type", "New version", "Cooldown", "Upgrade possible", "Longest block"].freeze
+      HEADERS = ["Package", "Type", "New version", "Cooldown", "Missed updates", "Longest block"].freeze
       # Cooldowns to suggest, in hours.
       SHORTER = [24, 12, 6].freeze
 
@@ -24,9 +24,7 @@ module Homebrew
           SHORTER.find { |shorter| shorter < hours && !frequency.frequent?(shorter) } if frequent? && !self_updating?
         end
 
-        def period_days = frequency.period / 86_400
-
-        def possible_days(cooldown) = frequency.available(cooldown) * period_days
+        def missed(cooldown) = frequency.missed(cooldown)
       end
 
       # `starts` has the times of versions or an Unknown for each package. With `all`, packages without
@@ -88,9 +86,9 @@ module Homebrew
           type += " *" if item.self_updating?
           interval = item.frequency.interval
           interval = interval ? "every #{Format.duration(interval)}" : "none"
-          possible = compare(item) { |hours| item.possible_days(hours).round }
+          missed = compare(item) { |hours| item.missed(hours) }
           [item.package.name, type, interval, compare(item) { |hours| Format.hours(hours) },
-           "#{possible} of #{item.period_days.round} days",
+           "#{missed} of #{item.frequency.releases}",
            compare(item) { |hours| Format.duration(item.frequency.longest_wait(hours)) }]
         end
         colors = items.map do |item|
@@ -110,17 +108,16 @@ module Homebrew
         interval = Format.duration(item.frequency.interval)
         longest = Format.duration(item.frequency.longest_wait(item.hours))
         hours = Format.hours(item.hours)
-        possible = item.possible_days(item.hours).round
+        releases = item.frequency.releases
+        missed = item.missed(item.hours)
         lines = ["",
-                 "For example, #{name} got a new version every #{interval} on average, and each one restarted",
-                 "the #{hours} cooldown. So an upgrade was only possible on #{possible} of " \
-                 "#{item.period_days.round} days, and once you would",
-                 "have had to wait #{longest} for a version that was old enough."]
+                 "For example, #{name} got #{releases} new versions, one every #{interval} on average. With a",
+                 "cooldown of #{hours}, #{missed} of them could never be installed, as the next one came out before",
+                 "the cooldown was over. The longest wait for a version you could install was #{longest}."]
         return lines unless @trial
 
-        possible = item.possible_days(@trial).round
         longest = Format.duration(item.frequency.longest_wait(@trial))
-        lines << "With #{Format.hours(@trial)}, it would have been possible on #{possible} days, and the longest " \
+        lines << "With #{Format.hours(@trial)}, it would be #{item.missed(@trial)} of #{releases}, and the longest " \
                  "wait #{longest}."
       end
 
@@ -144,7 +141,7 @@ module Homebrew
         base = { name: item.package.name, type: item.package.kind, cooldown_hours: item.hours, error: item.error }
         return base if item.error
 
-        result = { **base, versions: item.frequency.releases, period_days: item.period_days.round(1),
+        result = { **base, versions: item.frequency.releases,
                    **outcome(item, item.hours), updates_itself: item.self_updating?,
                    suggested_hours: item.suggestion }
         result[:trial] = { cooldown_hours: @trial, **outcome(item, @trial) } if @trial
@@ -152,9 +149,8 @@ module Homebrew
       end
 
       def outcome(item, hours)
-        possible = item.possible_days(hours).round(1)
         longest = (item.frequency.longest_wait(hours) / 3600.0).round(1)
-        { upgrade_possible_days: possible, longest_block_hours: longest, frequent: item.frequent?(hours) }
+        { missed_updates: item.missed(hours), longest_block_hours: longest, frequent: item.frequent?(hours) }
       end
     end
   end
