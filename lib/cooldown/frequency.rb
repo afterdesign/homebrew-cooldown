@@ -16,6 +16,12 @@ module Homebrew
 
       def releases = @versions.count { |start, _| start >= @from }
 
+      # The length of the period in seconds. Shorter than asked for if the package is newer.
+      def period = @now - @from
+
+      # The average time in seconds between new versions, or nil without any.
+      def interval = (period / releases if releases.positive?)
+
       # The share of the time in which the current version was old enough.
       def available(hours)
         return 0.0 if @versions.empty? || @now <= @from

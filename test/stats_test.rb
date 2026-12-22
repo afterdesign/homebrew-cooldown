@@ -109,12 +109,14 @@ test "statistics list frequent packages and suggest a shorter cooldown" do
   options = { rules: Homebrew::Cooldown::Rules.new, days: 10, now: NOW }
   text = Homebrew::Cooldown::Stats.new(starts, **options).text
   assert_includes text, "2 of 3 packages"
-  assert text.match?(/^daily +formula +11 +48h +0% +12d 0h$/)
+  assert text.match?(/^daily +formula +every 21h 50m +48h +0 of 10 days +12d 0h\napp /)
+  assert_includes text, "daily got a new version every 21h 50m"
   assert_includes text, "brew cooldown config set --formula daily 12h"
   assert_equal false, text.include?("--cask app")
   assert !text.match?(/^rare/)
   assert_includes text, "Not checked (limit): odd"
-  assert Homebrew::Cooldown::Stats.new(starts, **options, all: true).text.match?(/^rare/)
+  all = Homebrew::Cooldown::Stats.new(starts, **options, all: true).text
+  assert all.match?(/^rare +formula +none +48h +10 of 10 days/)
   data = JSON.parse(Homebrew::Cooldown::Stats.new(starts, **options).json).fetch("packages")
   suggested = data.to_h { |item| item.values_at("name", "suggested_hours") }
   assert_equal({ "daily" => 12, "app" => nil, "rare" => nil, "odd" => nil }, suggested)

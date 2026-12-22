@@ -9,7 +9,7 @@ module Homebrew
   module Cooldown
     # Shows which packages get new versions so often that they rarely get past the cooldown.
     class Stats
-      HEADERS = ["Package", "Type", "Versions", "Cooldown", "Available", "Longest wait"].freeze
+      HEADERS = ["Package", "Type", "New version", "Cooldown", "Upgrade possible", "Longest block"].freeze
       # Cooldowns to suggest, in hours.
       SHORTER = [24, 12, 6].freeze
 
@@ -39,7 +39,10 @@ module Homebrew
 
           Item.new(package:, hours:, frequency: Frequency.new(starts: times, from:, now:))
         end
-        @items.sort_by! { |item| [item.error ? 1 : 0, item.error ? 0 : available(item), item.package.name] }
+        # Packages that update themselves come last, as the cooldown rarely matters for them.
+        @items.sort_by! do |item|
+          [item.error ? 1 : 0, item.self_updating? ? 1 : 0, item.error ? 0 : available(item), item.package.name]
+        end
       end
 
       def text
@@ -49,13 +52,14 @@ module Homebrew
         shown = known if @all
         lines = []
         lines.push(*table(shown), "") if shown.any?
-        lines << "#{frequent.length} of #{known.length} packages often got new versions before the cooldown " \
-                 "of the last one was over (last #{@days} days)."
-        lines << "Available: share of the time in which the current version was old enough." if shown.any?
+        lines << "#{frequent.length} of #{known.length} packages get new versions so often that the cooldown " \
+                 "blocks them most of the time or for over a week."
+        lines.concat(explanation(frequent.first)) if frequent.any?
         if frequent.any?(&:self_updating?)
-          lines << "* updates itself; `brew upgrade` skips it unless you name it or use --greedy."
+          lines.push("", "* Updates itself. `brew upgrade` skips it unless you name it or use --greedy.")
         end
         lines.concat(suggestions(frequent))
+        lines << "" if failed.any?
         failed.group_by(&:error).each do |error, items|
           names = items.map { |item| item.package.name }.join(", ")
           lines << "Not checked (#{error}): #{names}"
@@ -75,12 +79,31 @@ module Homebrew
         rows = items.map do |item|
           type = item.package.kind.to_s
           type += " *" if item.self_updating?
-          share = (available(item) * 100).round
-          [item.package.name, type, item.frequency.releases, Format.hours(item.hours),
-           "#{share}%", Format.duration(item.frequency.longest_wait(item.hours))]
+          interval = item.frequency.interval
+          interval = interval ? "every #{Format.duration(interval)}" : "none"
+          [item.package.name, type, interval, Format.hours(item.hours), possible(item),
+           Format.duration(item.frequency.longest_wait(item.hours))]
         end
         colors = items.map { |item| item.frequent? ? :yellow : :green }
         Table.lines(HEADERS, rows, style: @style, colored: 4, colors:)
+      end
+
+      def possible(item)
+        period = item.frequency.period / 86_400
+        days = (available(item) * period).round
+        "#{days} of #{period.round} days"
+      end
+
+      # Puts the first row into words.
+      def explanation(item)
+        name = item.package.name
+        interval = Format.duration(item.frequency.interval)
+        longest = Format.duration(item.frequency.longest_wait(item.hours))
+        hours = Format.hours(item.hours)
+        ["",
+         "For example, #{name} got a new version every #{interval} on average, and each one restarted",
+         "the #{hours} cooldown. So an upgrade was only possible on #{possible(item)}, and once you would",
+         "have had to wait #{longest} for a version that was old enough."]
       end
 
       def suggestions(items)
@@ -91,15 +114,16 @@ module Homebrew
           command = "brew cooldown config set --#{item.package.kind} #{item.package.name} #{item.suggestion}h"
           "  #{@style.apply(:bold, command)}"
         end
-        ["", "A shorter cooldown would help these packages, but protects them less:", *commands]
+        ["", "A shorter cooldown would block these packages less, but also protect them less:", *commands]
       end
 
       def hash(item)
         base = { name: item.package.name, type: item.package.kind, cooldown_hours: item.hours, error: item.error }
         return base if item.error
 
-        { **base, versions: item.frequency.releases, available: available(item).round(3),
-          longest_wait_hours: (item.frequency.longest_wait(item.hours) / 3600.0).round(1),
+        { **base, versions: item.frequency.releases, period_days: (item.frequency.period / 86_400).round(1),
+          upgrade_possible_days: (available(item) * item.frequency.period / 86_400).round(1),
+          longest_block_hours: (item.frequency.longest_wait(item.hours) / 3600.0).round(1),
           frequent: item.frequent?, updates_itself: item.self_updating?, suggested_hours: item.suggestion }
       end
     end

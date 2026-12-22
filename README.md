@@ -163,18 +163,19 @@ brew cooldown stats
 ```
 
 ```
-Package   Type     Versions  Cooldown  Available  Longest wait
-mise      formula  62        48h       13%        12d 2h
-awscli    formula  68        48h       17%        7d 17h
-codex     cask     34        48h       44%        5d 21h
+Package   Type     New version     Cooldown  Upgrade possible  Longest block
+mise      formula  every 1d 10h    48h       11 of 90 days     12d 2h
+awscli    formula  every 1d 7h     48h       16 of 90 days     7d 17h
+codex     cask     every 2d 15h    48h       40 of 90 days     5d 21h
 ```
 
-- **Available** is the share of the time in which the current version was old enough to install.
-- **Longest wait** is the longest time from a new version until one was old enough.
+`mise` got a new version every 1d 10h on average, and each one restarted the 48-hour cooldown. So on only
+11 of the last 90 days was the current version old enough to upgrade to. The longest time without such a
+version was 12 days.
 
-A package is listed if it had at least 3 new versions and was available less than half of the time, or
-if the longest wait was over 7 days. The command suggests a shorter cooldown where that would help. A
-shorter cooldown also means less protection.
+A package is listed if it had at least 3 new versions and an upgrade was possible less than half of the
+time, or if the longest block was over 7 days. The command suggests a shorter cooldown where that would
+help. A shorter cooldown also means less protection.
 
 Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
 another period than 90 days, and `--hours=N` to try out a cooldown. The command needs a GitHub token
