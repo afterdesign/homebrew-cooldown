@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **This repository does not accept pull requests.** Feel free to fork it instead.
+
 # brew cooldown
 
 An external Homebrew command that installs and upgrades packages only once their current version has
@@ -200,3 +203,7 @@ brew style afterdesign/cooldown
 The tests use the Ruby that comes with Homebrew, do not access the network and install nothing.
 `brew style` checks the installed tap, so link your working directory as a tap to check local changes.
 Design decisions and sources are described in [DESIGN.md](DESIGN.md).
+
+## License
+
+[MIT](LICENSE)
