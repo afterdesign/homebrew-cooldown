@@ -91,7 +91,7 @@ mesa         26.3.3    3h 53m  hold      available in 1d 20h; dependency llvm 23
 | `--dry-run`, `-n` | Shows the decisions and the `brew` commands that would run. Installs nothing |
 | `--exclude=a,b` | Leaves these packages out. A package that would have to upgrade an excluded dependency waits |
 | `--ignore-cooldown=a,b` | Does not wait for these packages. Dependencies that are too new must be named too |
-| `--json` | Prints the result as JSON on standard output |
+| `--json` | Prints the result as JSON on standard output. Also works with `stats` and `config` |
 
 **All other options are those of `brew install`, `brew upgrade` and `brew reinstall`**, such as
 `--cask`, `--greedy`, `--build-from-source`, `--force`, `--appdir=...` or `--yes`. Homebrew's own
@@ -108,7 +108,7 @@ Differences from plain `brew`:
 - the dependencies of a cask are checked even with `--skip-cask-deps`.
 
 The exit code is 1 if a package given by name was held or an installation failed. `upgrade` without
-names exits with 0 even if some packages have to wait.
+names exits with 0 even if some packages have to wait, and so does `outdated`, as it only shows them.
 
 ## Configuration
 
@@ -193,7 +193,7 @@ codex    cask     2h 38m        1d 21h      48h -> 12h  20 -> 4 of 34   5d 21h -
 ```
 
 Name packages to see their numbers in any case: `brew cooldown stats jq mise`. Use `--days=N` for
-another period than 90 days. The command needs a GitHub token
+another period than 90 days, from 7 to 365. The command needs a GitHub token
 and takes about a minute for 130 packages. Packages from other taps are read from the local clone of the
 tap, as of the last `brew update`. The numbers are approximate, as they use commit dates.
 
