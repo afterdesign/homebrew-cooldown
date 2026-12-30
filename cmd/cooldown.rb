@@ -255,7 +255,8 @@ module Homebrew
           },
           rules:, dry_run:, json:, options: command.options,
           ignored: args.ignore_cooldown || [], excluded: args.exclude || [],
-          out_style: style($stdout), err_style: style($stderr)
+          out_style: style($stdout), err_style: style($stderr),
+          out_width: (Tty.width if $stdout.tty?)
         )
       end
     end

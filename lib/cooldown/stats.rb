@@ -96,7 +96,7 @@ module Homebrew
 
           :green
         end
-        Table.lines(HEADERS, rows, style: @style, colored: 5, colors:)
+        Table.lines(HEADERS, rows, style: @style, colored: [5], colors:)
       end
 
       # The value for the current cooldown and, if there is one, for the trial.

@@ -85,6 +85,17 @@ screen       5.0.4     5h 5m   hold      available in 1d 18h
 mesa         26.3.3    3h 53m  hold      available in 1d 20h; dependency llvm 23.1.8: available in 7h 33m
 ```
 
+In a terminal, a bar next to the age shows how much of the package's own cooldown has passed:
+
+```
+Package  Versions  Age                 Decision  Reason
+screen   5.0.4     █░░░░░░░░░  5h 5m   hold      available in 1d 18h
+llvm     23.1.8    ████████░░  1d 16h  hold      available in 7h 33m
+```
+
+A package with a full bar can still have to wait for a dependency. The bars are left out if the
+terminal is too narrow for them.
+
 | Option | Effect |
 | --- | --- |
 | `--hours=N` | Minimum age in hours for all packages in this run. Replaces the [configured cooldowns](#configuration) |

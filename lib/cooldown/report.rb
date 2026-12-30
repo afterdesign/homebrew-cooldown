@@ -11,20 +11,23 @@ module Homebrew
     # Renders decisions as a table or JSON.
     class Report
       HEADERS = %w[Package Versions Age Decision Reason].freeze
+      AGE = 2
+      BAR = 10
+      USUAL_REASON = "available in 1d 18h"
       LABELS = { allow: "ok", hold: "hold", skip: "skip" }.freeze
       COLORS = { allow: :green, hold: :yellow, skip: :dim }.freeze
 
-      def initialize(decisions, hours:, now:, style: Style.new)
+      # `width` is that of the terminal, or nil if the text goes elsewhere.
+      def initialize(decisions, hours:, now:, style: Style.new, width: nil)
         @decisions = decisions
         @hours = hours
         @now = now
         @style = style
+        @width = width
       end
 
       def text
-        lines = Table.lines(HEADERS, @decisions.map { |decision| row(decision) }, style: @style, colored: 3,
-                            colors: @decisions.map { |decision| COLORS.fetch(decision.action) })
-        [*lines, *@decisions.flat_map { |decision| notes(decision) }].join("\n")
+        [*table(bars: bars?), *@decisions.flat_map { |decision| notes(decision) }].join("\n")
       end
 
       def json
@@ -80,6 +83,38 @@ module Homebrew
       end
 
       private
+
+      def table(bars:, style: @style)
+        headers = HEADERS
+        rows = @decisions.map { |decision| row(decision) }
+        colored = [HEADERS.index("Decision")]
+        if bars
+          # The heading for the age goes above the bar, which has a column of its own.
+          headers = HEADERS.dup.insert(AGE + 1, "")
+          rows = rows.zip(@decisions).map { |cells, decision| cells.insert(AGE, bar(decision.check)) }
+          colored = [AGE, headers.index("Decision")]
+        end
+        Table.lines(headers, rows, style:, colored:,
+                    colors: @decisions.map { |decision| COLORS.fetch(decision.action) })
+      end
+
+      # Only in a terminal, and only if the usual reason still fits. Longer ones may wrap.
+      def bars?
+        return false unless @width
+
+        header = table(bars: true, style: Style.new).first
+        header.length - HEADERS.last.length + USUAL_REASON.length <= @width
+      end
+
+      # How much of its own cooldown a version has behind it. Only full once that has ended.
+      def bar(check)
+        return "" unless check.age
+
+        threshold = check.hours * 3600
+        filled = BAR
+        filled = (BAR * check.age / threshold).floor.clamp(0, BAR) if check.age < threshold
+        ("█" * filled) + ("░" * (BAR - filled))
+      end
 
       def age(check)
         return "unknown" unless check.age

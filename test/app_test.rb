@@ -165,3 +165,35 @@ test "colours do not change the text or the alignment" do
   assert_includes coloured[:err], "  \e[1mbrew cooldown upgrade --ignore-cooldown=longer-name foo\e[0m"
   assert_equal plain.values_at(:out, :err), coloured.values_at(:out, :err).map { |text| text.gsub(/\e\[\d+m/, "") }
 end
+
+test "a terminal shows how much of the cooldown has passed" do
+  items = [package, package("half"), package("almost"), package("old"), package("odd")]
+  ages = { "foo" => 0, "half" => 24, "almost" => 47.9, "old" => 48, "odd" => Homebrew::Cooldown::Unknown.new("no luck") }
+  lines = run_app("outdated", items, ages:, out_width: 80)[:out].lines
+  bars = ["░" * 10, "#{"█" * 5}#{"░" * 5}", "#{"█" * 9}░", "█" * 10]
+  assert_equal bars, lines[1..4].map { |line| line[/[█░]+/] }
+  assert_equal nil, lines[5][/[█░]/]
+  assert_equal 1, lines.map { |line| line.index(/Decision|hold|ok/) }.uniq.length
+end
+
+test "a bar uses the cooldown of its own package" do
+  rules = Homebrew::Cooldown::Rules.new(formulae: { "foo" => 12 })
+  assert_includes run_app("outdated", [package], ages: { "foo" => 6 }, rules:, out_width: 80)[:out], " █████░░░░░  6h"
+end
+
+test "bars are left out of files, JSON and terminals that are too narrow" do
+  ages = { "foo" => 5 }
+  plain = run_app("outdated", [package], ages:)[:out]
+  width = plain.lines.map { |line| line.chomp.length }.max
+  assert_equal false, plain.match?(/[█░]/)
+  assert_equal plain, run_app("outdated", [package], ages:, out_width: width + 11)[:out]
+  assert_includes run_app("outdated", [package], ages:, out_width: width + 12)[:out], "█"
+  assert_equal false, run_app("outdated", [package], ages:, json: true, out_width: 80)[:out].match?(/[█░]/)
+end
+
+test "a long reason does not remove the bars" do
+  item = package(dependencies: [package("bar", installed: [])])
+  out = run_app("outdated", [item], ages: { "foo" => 5, "bar" => 2 }, out_width: 80)[:out]
+  assert out.lines[1].length > 80
+  assert_includes out, "█"
+end

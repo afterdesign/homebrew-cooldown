@@ -15,10 +15,10 @@ module Homebrew
 
       # `planner.plan(action, names)` returns packages. `brew` is called with an environment and the
       # arguments of a `brew` command, and returns whether it succeeded. `options` are passed on to
-      # `brew` for each kind of package.
+      # `brew` for each kind of package. `out_width` is the width of the terminal `out` goes to, if any.
       def initialize(planner:, ages:, cves:, brew:, out:, err:, rules:, now: Time.now, dry_run: false,
                      json: false, ignored: [], excluded: [], options: {},
-                     out_style: Style.new, err_style: Style.new)
+                     out_style: Style.new, err_style: Style.new, out_width: nil)
         @planner = planner
         @ages = ages
         @cves = cves
@@ -34,6 +34,7 @@ module Homebrew
         @options = options
         @out_style = out_style
         @err_style = err_style
+        @out_width = out_width
       end
 
       # Returns whether everything that was asked for could be done.
@@ -83,7 +84,8 @@ module Homebrew
       end
 
       def report(decisions)
-        report = Report.new(decisions, hours: @rules.default_hours, now: @now, style: @out_style)
+        report = Report.new(decisions, hours: @rules.default_hours, now: @now, style: @out_style,
+                                       width: @out_width)
         if @json
           @out.puts report.json
         elsif decisions.empty?
