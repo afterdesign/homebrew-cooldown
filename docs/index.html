@@ -13,6 +13,16 @@
     <!-- Styl i skrypt są wspólne dla stron projektów, z repo afterdesign.github.io (static/project). -->
     <link rel="stylesheet" href="/project/style.css" />
     <script src="/project/page.js"></script>
+    <style>
+      .hold { color: light-dark(#8a5a00, #d9b36c); }
+      .ok { color: light-dark(#1f7a55, #7cc4a4); }
+      .bar { color: transparent; }
+      .hold .bar { background: linear-gradient(90deg, light-dark(#c98a1b, #d9b36c) var(--done), var(--line) 0); }
+      .ok .bar { background: light-dark(#2f9a6e, #7cc4a4); }
+      .terminal { font-size: 12px; }
+      @media (max-width: 720px) { .versions { display: none; } }
+      @media (min-width: 860px) { .terminal { margin-inline: -40px; } }
+    </style>
   </head>
   <body>
     <nav class="top" aria-label="Main">
@@ -44,6 +54,18 @@
         <div class="command"><code>brew trust --command afterdesign/cooldown/cooldown</code></div>
         <p>Then see what would happen. This installs nothing:</p>
         <div class="command"><code>brew cooldown upgrade --dry-run</code></div>
+      </section>
+
+      <section>
+        <h2>See what is ready</h2>
+        <p>One command lists your outdated packages and how far each new version is through its cooldown:</p>
+        <div class="command"><code>brew cooldown outdated</code></div>
+        <pre class="terminal" tabindex="0" aria-label="Example output of brew cooldown outdated">Package   <span class="versions">Versions                        </span>Age                  Decision  Reason
+awscli    <span class="versions">2.44.9 → 2.44.10                </span><span class="hold"><span class="bar" aria-hidden="true" style="--done: 60%">██████░░░░</span></span>  8h 19m   <span class="hold">hold</span>      available in 3h 42m
+hadolint  <span class="versions">2.17.0 → 2.19.0                 </span><span class="hold"><span class="bar" aria-hidden="true" style="--done: 20%">██░░░░░░░░</span></span>  9h 39m   <span class="hold">hold</span>      available in 1d 14h
+pipenv    <span class="versions">2026.14.3 → 2026.19.0           </span><span class="hold"><span class="bar" aria-hidden="true" style="--done: 90%">█████████░</span></span>  23h 17m  <span class="hold">hold</span>      available in 44m
+chatgpt   <span class="versions">26.1218.51550 → 26.1218.102019  </span><span class="ok"><span class="bar" aria-hidden="true" style="--done: 100%">██████████</span></span>  1d 12h   <span class="ok">ok</span>        older than 12h 0m</pre>
+        <p>The bar follows the package's own cooldown, so a shorter one fills up faster. In pipes and scripts you get the plain output of <code>brew outdated</code>.</p>
       </section>
 
       <section>
