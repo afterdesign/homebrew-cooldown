@@ -197,3 +197,15 @@ test "a long reason does not remove the bars" do
   assert out.lines[1].length > 80
   assert_includes out, "█"
 end
+
+test "a pinned package is listed but not upgraded" do
+  result = run_app("outdated", [package(pinned: "1.0")], ages: { "foo" => 100 })
+  assert_includes result[:out], "skip      pinned at 1.0"
+end
+
+test "`outdated` fails if a named package is outdated, like `brew outdated`" do
+  ages = { "foo" => 100 }
+  assert_equal false, run_app("outdated", [package], names: ["foo"], ages:)[:success]
+  assert_equal true, run_app("outdated", [], names: ["foo"], ages:)[:success]
+  assert_equal true, run_app("outdated", [package], ages:)[:success]
+end

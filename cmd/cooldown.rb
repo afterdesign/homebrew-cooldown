@@ -17,7 +17,8 @@ module Homebrew
           a minimum time. Upgrades that are proven to fix a CVE in an installed formula do not wait.
 
           `brew cooldown outdated` [<formula>|<cask> ...]:
-          Show outdated packages, the age of their new version and whether they can be upgraded.
+          Show outdated packages, the age of their new version and whether they can be upgraded. In pipes and
+          files, and with `--json` or `--quiet`, print the same as `brew outdated`.
 
           `brew cooldown upgrade` [<formula>|<cask> ...]:
           Upgrade the packages that can be upgraded.
@@ -42,14 +43,14 @@ module Homebrew
           Remove this rule.
 
           `brew cooldown alias`:
-          Make `brew install`, `brew reinstall` and `brew upgrade` in your shell use the cooldown, by adding
-          a line to your shell profile. To skip the cooldown once, run e.g. `command brew install`.
+          Make `brew install`, `brew reinstall`, `brew upgrade` and `brew outdated` in your shell use the
+          cooldown, by adding a line to your shell profile. To skip the cooldown once, run e.g. `command brew install`.
 
           `brew cooldown unalias`:
           Remove that line from your shell profile.
 
-          Other options are those of `brew install`, `brew reinstall` or `brew upgrade` and are passed on
-          to it. `brew cooldown outdated` takes the options of `brew upgrade`. For a list, run e.g.
+          Other options are those of `brew install`, `brew reinstall`, `brew upgrade` or `brew outdated` and
+          are passed on to it. For a list, run e.g.
           `command brew install --help`.
         EOS
         flag   "--hours=",
@@ -91,7 +92,9 @@ module Homebrew
         require_relative "../lib/cooldown/homebrew/brew_command"
         return config if action == "config"
 
+        list_outdated if action == "outdated" && (args.json? || !$stdout.tty?)
         command = ::Homebrew::Cooldown::BrewCommand.new(action, @brew_argv)
+        list_outdated if action == "outdated" && command.list?
         rules = self.rules
         return stats(command, rules) if action == "stats"
 
@@ -216,6 +219,23 @@ module Homebrew
         odie e.message
       end
 
+      # Leaves lists for pipes, scripts and `--json` to `brew outdated`, so that they are the same. It does
+      # not know the options about the cooldown, so with these the decisions are printed instead.
+      sig { void }
+      def list_outdated
+        json = @brew_argv.any? { |argument| argument.start_with?("--json=") }
+        if args.hours || args.exclude || args.ignore_cooldown
+          raise UsageError, "`--json=v2` does not work with options about the cooldown. Use `--json`." if json
+
+          return
+        end
+
+        # `--json` without a version was read as an option of `brew cooldown`.
+        arguments = @brew_argv
+        arguments = ["--json", *arguments] if args.json? && !json
+        exec HOMEBREW_BREW_FILE.to_s, "outdated", *arguments
+      end
+
       # Update first and then freeze the package definitions, so that what was checked is what gets
       # installed. A new process is needed to load the updated definitions.
       sig { void }
@@ -247,7 +267,7 @@ module Homebrew
         )
         json = args.json?
         ::Homebrew::Cooldown::App.new(
-          planner: ::Homebrew::Cooldown::Planner.new(command.args),
+          planner: ::Homebrew::Cooldown::Planner.new(command.args, outdated: -> { command.outdated }),
           ages:, cves: ::Homebrew::Cooldown::CveChecker.new, out: $stdout, err: $stderr,
           brew: lambda { |environment, arguments|
             environment = { "HOMEBREW_NO_AUTO_UPDATE" => "1", **environment }

@@ -44,10 +44,14 @@ Homebrew, GitHub and OSV is in separate adapters that the tests replace.
 
 `HOMEBREW_FORCE_BREW_WRAPPER` is retired ("No longer used", `env_config.rb:439-443`).
 
-**Decision.** An optional shell function `brew()` for zsh and bash redirects `install`, `reinstall` and
-`upgrade`. `command brew ...` bypasses it. It does not work in scripts, cron, `brew bundle`, graphical
+**Decision.** An optional shell function `brew()` for zsh and bash redirects `install`, `reinstall`,
+`upgrade` and `outdated`. `command brew ...` bypasses it. It does not work in scripts, cron, `brew bundle`, graphical
 apps or for calls by full path. `brew cooldown reinstall` exists because `reinstall` can bring in a new
 version too.
+
+Scripts and people pipe `brew outdated`, so `brew cooldown outdated` runs that command itself unless it
+prints to a terminal without `--json` or `--quiet`. Only then does it show the decisions, for the packages
+that Homebrew's own `outdated` class selects.
 
 ## 3. Age of a version
 

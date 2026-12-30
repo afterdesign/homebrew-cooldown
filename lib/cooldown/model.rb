@@ -11,9 +11,9 @@ module Homebrew
     # A version's publication time. With `at_least`, it was published at `time` or earlier.
     Publication = Struct.new(:time, :at_least, keyword_init: true)
 
-    # A formula or cask version that Homebrew would install.
+    # A formula or cask version that Homebrew would install. `pinned` is the version it is pinned at, if any.
     Package = Struct.new(:kind, :name, :installed, :version, :tap_name, :path, :checksum, :latest,
-                         :dependencies, :dependents, :error, :source, keyword_init: true) do
+                         :dependencies, :dependents, :error, :source, :pinned, keyword_init: true) do
       def initialize(dependencies: [], dependents: [], **)
         super
       end

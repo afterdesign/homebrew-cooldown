@@ -52,6 +52,7 @@ module Homebrew
         base = { package:, check: own, blockers: [], cves_fixed: [], cves_remaining: [],
                  exempt_dependencies: [], held_dependents: [] }
         return Decision.new(**base, action: :skip, reason: "excluded with --exclude") if excluded?(package)
+        return Decision.new(**base, action: :skip, reason: "pinned at #{package.pinned}") if package.pinned
         return Decision.new(**base, action: :hold, reason: package.error) if package.error
 
         dependencies = package.dependencies.map { |dependency| check(dependency, role: :dependency) }

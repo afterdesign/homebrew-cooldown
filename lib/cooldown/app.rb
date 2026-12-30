@@ -41,7 +41,8 @@ module Homebrew
       def run(action, names = [])
         decisions = decide(@planner.plan(action, names))
         report(decisions)
-        return true if action == "outdated"
+        # Like `brew outdated`, which fails if a named package is outdated.
+        return names.empty? || decisions.empty? if action == "outdated"
 
         succeeded = commands(action, decisions.select(&:allowed?)).map do |environment, arguments|
           run_brew(environment, arguments)

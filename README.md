@@ -102,12 +102,12 @@ terminal is too narrow for them.
 | `--dry-run`, `-n` | Shows the decisions and the `brew` commands that would run. Installs nothing |
 | `--exclude=a,b` | Leaves these packages out. A package that would have to upgrade an excluded dependency waits |
 | `--ignore-cooldown=a,b` | Does not wait for these packages. Dependencies that are too new must be named too |
-| `--json` | Prints the result as JSON on standard output. Also works with `stats` and `config` |
+| `--json` | Prints the result as JSON on standard output. Also works with `stats` and `config`. For `outdated`, see [below](#compatibility-with-brew-outdated) |
 
 **All other options are those of `brew install`, `brew upgrade` and `brew reinstall`**, such as
 `--cask`, `--greedy`, `--build-from-source`, `--force`, `--appdir=...` or `--yes`. Homebrew's own
 parser reads them, and `brew cooldown` takes them into account and passes them on. For a list, run
-`command brew install --help`. `brew cooldown outdated` takes the options of `brew upgrade`.
+`command brew install --help`.
 
 `brew cooldown reinstall <package...>` follows the same rules.
 
@@ -119,7 +119,17 @@ Differences from plain `brew`:
 - the dependencies of a cask are checked even with `--skip-cask-deps`.
 
 The exit code is 1 if a package given by name was held or an installation failed. `upgrade` without
-names exits with 0 even if some packages have to wait, and so does `outdated`, as it only shows them.
+names exits with 0 even if some packages have to wait.
+
+### Compatibility with `brew outdated`
+
+`brew cooldown outdated` takes the options of `brew outdated`, selects the same packages and has the same
+exit code: 1 if a package given by name is outdated. In a terminal it shows the table above. In pipes and
+files, and with `--json` or `--quiet`, it runs `brew outdated` itself, so the output is the same and also
+includes packages that have to wait.
+
+To get the decisions in a script, use `brew cooldown upgrade --dry-run --json`, or add an option about the
+cooldown, such as `--hours=48`, to `outdated`.
 
 ## Configuration
 
@@ -235,8 +245,8 @@ when it resets.
 ## Alias for `brew install` and `brew upgrade`
 
 Homebrew does not allow built-in commands to be overridden. An optional shell function `brew()`
-redirects `install`, `reinstall` and `upgrade` to `brew cooldown` and passes on everything else
-unchanged. Enable it and open a new terminal:
+redirects `install`, `reinstall`, `upgrade` and `outdated` to `brew cooldown` and passes on everything
+else unchanged. Enable it and open a new terminal:
 
 ```bash
 brew cooldown alias

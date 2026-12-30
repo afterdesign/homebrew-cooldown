@@ -28,14 +28,21 @@ module Homebrew
       INSTALLER_OPTIONS = [:force_bottle?, :interactive?, :debug_symbols?, :force?, :overwrite?].freeze
       INSTALL_ONLY_OPTIONS = [:build_bottle?, :bottle_arch, :cc, :git?].freeze
 
-      # `args` are those of `brew install`, `brew reinstall` or `brew upgrade`.
-      def initialize(args)
+      # `args` are those of the `brew` command. `outdated` returns the packages for that action.
+      def initialize(args, outdated: nil)
         @args = args
+        @outdated = outdated
       end
 
       def plan(action, names)
         @action = action
-        items = names.any? ? named(action) : outdated
+        items = if action == "outdated"
+          @outdated.call
+        elsif names.any?
+          named(action)
+        else
+          outdated
+        end
         # Hides the downloads of small files that list the dependencies of a bottle.
         with_context(quiet: !verbose?) do
           items.map { |item| item.is_a?(Formula) ? formula_plan(item) : cask_plan(item) }
@@ -163,7 +170,8 @@ module Homebrew
       end
 
       def package(item, source: item)
-        common = { name: item.full_name, tap_name: item.tap&.name, path: item.ruby_source_path, source: }
+        common = { name: item.full_name, tap_name: item.tap&.name, path: item.ruby_source_path, source:,
+                   pinned: (source.pinned_version.to_s if source.pinned?) }
         checksum = item.ruby_source_checksum
         if item.is_a?(Formula)
           Package.new(**common, kind: :formula, version: item.pkg_version.to_s, checksum: checksum&.hexdigest,
